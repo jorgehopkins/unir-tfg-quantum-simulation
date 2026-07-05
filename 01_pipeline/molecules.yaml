@@ -1,0 +1,74 @@
+# molecules.yaml
+#
+# Central library of molecule definitions for the VQE benchmark pipeline.
+# Each entry specifies all the information needed to build the qubit Hamiltonian
+# via PySCF + ActiveSpaceTransformer + Jordan-Wigner mapping.
+#
+# To add a new molecule: append a block following the same schema.
+# To skip a molecule in a given run: remove its ID from experiment.yaml (molecules list).
+# No Python code changes are required when modifying this file.
+#
+# Fields:
+#   label             - human-readable name used in plot titles and table headers
+#   geometry          - atom string accepted by PySCF (Angstrom), semicolon-separated atoms
+#   basis             - basis set name accepted by PySCF (e.g. sto-3g, 6-31g)
+#   active_electrons  - number of electrons included in the active space
+#   active_orbitals   - number of spatial orbitals in the active space
+#                       (qubits under Jordan-Wigner = 2 * active_orbitals)
+#   ansatz_reps       - repetition depth used by hardware-efficient ansatze (TwoLocal,
+#                       EfficientSU2) for this molecule. Larger molecules typically
+#                       need more reps to have enough expressibility.
+
+molecules:
+
+  h2:
+    label: "H2"
+    geometry: "H 0 0 0; H 0 0 0.735"
+    basis: "sto-3g"
+    active_electrons: 2
+    active_orbitals: 2
+    ansatz_reps: 1
+
+  lih:
+    label: "LiH"
+    geometry: "Li 0 0 0; H 0 0 1.596"
+    basis: "sto-3g"
+    active_electrons: 2
+    active_orbitals: 3
+    ansatz_reps: 2
+
+  beh2:
+    label: "BeH2"
+    geometry: "Be 0 0 0; H 0 0 1.300; H 0 0 -1.300"
+    basis: "sto-3g"
+    active_electrons: 4
+    active_orbitals: 4
+    ansatz_reps: 2
+
+  h2o:
+    label: "H2O"
+    geometry: "O 0 0 0; H 0 0.757 0.586; H 0 -0.757 0.586"
+    basis: "sto-3g"
+    active_electrons: 4
+    active_orbitals: 4   # CAS(4e,4orb) -> 8 qubits
+    ansatz_reps: 2
+
+  n2:
+    label: "N2"
+    geometry: "N 0 0 0; N 0 0 1.098"
+    basis: "sto-3g"
+    active_electrons: 6
+    active_orbitals: 6   # CAS(6e,6orb): bonding/antibonding triple-bond orbitals -> 12 qubits
+    ansatz_reps: 3
+
+  # ----------------------------------------------------------------
+  # Kept for reference; not included in the main experiment.
+  # ----------------------------------------------------------------
+
+  # nh3:
+  #   label: "NH3"
+  #   geometry: "N 0 0 0.116; H 0 0.931 -0.271; H 0.807 -0.466 -0.271; H -0.807 -0.466 -0.271"
+  #   basis: "sto-3g"
+  #   active_electrons: 4
+  #   active_orbitals: 4
+  #   ansatz_reps: 3

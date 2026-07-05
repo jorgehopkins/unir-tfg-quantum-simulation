@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.cache/
+results/
+CLAUDE.md
+.claude/
+notes.txt
+PLAN_pipeline.md
+

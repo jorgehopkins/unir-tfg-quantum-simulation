@@ -1,0 +1,127 @@
+# experiment.yaml
+#
+# Controls which combinations to run in a given pipeline execution.
+# The pipeline forms the Cartesian product of the four lists below,
+# then removes any combination that matches an exclusion rule.
+#
+# Full study: H2 (4q) -> LiH (6q) -> H2O (8q) -> N2 (12q)
+#
+# To preview the run matrix without executing:
+#   python pipeline.py --dry-run
+#
+# To run a focused subset at the CLI (overrides the lists below):
+#   python pipeline.py --molecules h2 lih --modes ideal
+#   python pipeline.py --molecules n2 --modes ideal
+#   python pipeline.py --molecules h2o n2 --modes noisy mitigated
+
+# ---------------------------------------------------------------
+# Axes
+# ---------------------------------------------------------------
+
+molecules:
+  - h2
+  - lih
+  - h2o
+  - n2
+
+modes:
+  - ideal       # exact statevector, no noise, no shots
+  - noisy       # shot-based with depolarizing + readout noise
+  - mitigated   # noisy + ZNE post-processing on final energy
+
+ansatze:
+  - twolocal_ry_cx   # TwoLocal: RY rotations + CNOT entanglement, linear connectivity
+  - efficient_su2    # EfficientSU2: Ry+Rz rotations + CNOT, linear connectivity
+  - uccsd            # UCCSD: chemistry-motivated, HF initial state
+
+optimizers:
+  - cobyla   # gradient-free, model-based — good for ideal simulation
+  - slsqp    # gradient-based (parameter-shift) — fast in ideal, fails under noise
+  - spsa     # stochastic gradient — designed for noisy landscapes
+
+# ---------------------------------------------------------------
+# Exclusion rules
+# ---------------------------------------------------------------
+# A run is excluded if ALL fields in a rule match.
+# Supported fields: molecule, mode, ansatz, optimizer.
+
+exclusions:
+  # --- Global exclusions (algorithm incompatibilities) ---
+
+  # UCCSD circuit depth grows as O(N^4); in shot-based modes the accumulated
+  # error makes results meaningless even for moderate-sized molecules.
+  - {ansatz: uccsd, mode: noisy}
+  - {ansatz: uccsd, mode: mitigated}
+
+  # N2 UCCSD (12 qubits, ~100 params) requires ~200 statevector evaluations per
+  # SLSQP step — computationally intractable on classical hardware.
+  - {molecule: n2, ansatz: uccsd}
+
+  # H2O UCCSD (8 qubits, 26 amplitudes) has depth ~O(10^2); repeated statevector
+  # evaluation over the optimization is disproportionately expensive (~2 h/run).
+  # Reported as excluded in the thesis; excluded here to match that design.
+  - {molecule: h2o, ansatz: uccsd}
+
+  # N2 noisy/mitigated (12 qubits, 8192 shots/eval) is intractable on classical
+  # hardware. N2 is benchmarked in ideal mode only; scalability limits are
+  # documented as a thesis finding.
+  - {molecule: n2, mode: noisy}
+  - {molecule: n2, mode: mitigated}
+
+  # UCCSD is chemistry-motivated and paired only with parameter-shift (SLSQP).
+  # Gradient-free and stochastic optimizers are inconsistent with its design.
+  - {ansatz: uccsd, optimizer: cobyla}
+  - {ansatz: uccsd, optimizer: spsa}
+
+  # SPSA is designed for stochastic objectives; it provides no advantage over
+  # deterministic methods when evaluations are exact (ideal mode).
+  # - {optimizer: spsa, mode: ideal}
+
+  # COBYLA (model-based, gradient-free) is only used in ideal mode where
+  # evaluations are exact and the cost per iteration is low.
+  - {optimizer: cobyla, mode: noisy}
+  - {optimizer: cobyla, mode: mitigated}
+
+  # --- Per-molecule exclusions ---
+
+  # SLSQP (parameter-shift) costs 2p+1 circuit evaluations per step.
+  # For H2O (~40 params) and N2 (~80 params) this is 2-3 orders of magnitude
+  # more expensive than SPSA per iteration, making noisy/mitigated runs
+  # impractical within available compute time.
+  # The H2 and LiH data already establish that SLSQP fails under shot noise;
+  # these exclusions avoid repeating that finding at larger scale.
+  - {molecule: h2o, mode: noisy,     optimizer: slsqp}
+  - {molecule: h2o, mode: mitigated, optimizer: slsqp}
+  - {molecule: n2,  mode: noisy,     optimizer: slsqp}
+  - {molecule: n2,  mode: mitigated, optimizer: slsqp}
+
+# ---------------------------------------------------------------
+# VQE hyperparameters
+# ---------------------------------------------------------------
+
+vqe:
+  maxiter: 150      # maximum optimizer iterations per run
+  shots: 8192       # shots per expectation-value evaluation (noisy/mitigated)
+
+# ---------------------------------------------------------------
+# Noise model parameters (used in noisy and mitigated modes)
+# ---------------------------------------------------------------
+
+noise:
+  p1q: 0.001        # single-qubit gate depolarizing error probability
+  p2q: 0.005        # two-qubit gate depolarizing error probability
+  p_readout: 0.01   # per-qubit readout bitflip probability
+
+# ---------------------------------------------------------------
+# Zero-Noise Extrapolation parameters (mitigated mode only)
+# ---------------------------------------------------------------
+
+zne:
+  scale_factors: [1, 2, 3]   # noise multipliers; must include 1 (unscaled baseline)
+  extrapolation: linear       # "linear" or "quadratic"
+
+# ---------------------------------------------------------------
+# Reproducibility
+# ---------------------------------------------------------------
+
+seed: 42
